@@ -1,3 +1,4 @@
+import re
 import requests
 import sys
 import os
@@ -172,13 +173,31 @@ def get_platform_id(brand_name: str) -> Dict[str, str]:
     logger.info(f"Search response for '{brand_name}': {len(content.get('searchResults', []))} results found")
     
     options = {}
-    for result in content.get("searchResults", []):
+    live = [r for r in content.get("searchResults", []) if not r.get("page_is_deleted")]
+    for result in rank_candidates(brand_name, live):
         name = result.get("name")
         page_id = result.get("page_id")
         if name and page_id:
             options[name] = page_id
     
     return options
+
+
+def name_match(query: str, name: str) -> int:
+    """0 = every query word is a whole word of the page name ("Captions: For Talking Videos"),
+    1 = query appears inside the name ("ClearCaptions"), 2 = no match."""
+    q, n = re.findall(r"\w+", query.lower()), re.findall(r"\w+", name.lower())
+    if q and set(q) <= set(n):
+        return 0
+    if "".join(q) and "".join(q) in "".join(n):
+        return 1
+    return 2
+
+
+def rank_candidates(brand_name: str, candidates: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    # Name match first, then audience, verification only as a tiebreak. Verified-first picked
+    # ClearCaptions for "Captions" and a person's page for "HeyGen".
+    return sorted(candidates, key=lambda r: (name_match(brand_name, r.get("name") or ""), -(r.get("ig_followers") or 0), r.get("verification") != "BLUE_VERIFIED"))
 
 
 def get_ads(
@@ -314,7 +333,9 @@ def get_ads_batch(platform_ids: List[str], limit: int = 50, country: Optional[st
     return results
 
 
-SEARCH_SORTS = ("relevancy_monthly_grouped", "total_impressions")
+# Sorted here, not upstream: upstream accepts neither. Both rank only the ads fetched, not the whole library.
+LOCAL_SORTS = ("longest_running", "newest")
+SEARCH_SORTS = ("relevancy_monthly_grouped", "total_impressions", *LOCAL_SORTS)
 SEARCH_STATUSES = ("ACTIVE", "INACTIVE", "ALL")
 SEARCH_MEDIA_TYPES = ("all", "image", "video")
 SEARCH_TYPES = ("keyword_unordered", "keyword_exact_phrase")
@@ -331,10 +352,13 @@ def search_ads(
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
     trim: bool = True,
+    min_duration_days: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Search the whole Meta Ad Library by keyword. Pages up to 5 times until `limit` ads are found.
 
-    Returns {"ads": [...], "total": library-wide match count or None, "cursor": next page or None}.
+    min_duration_days keeps ads that have run at least that long; longest_running and newest
+    sort the fetched ads here. Returns {"ads": [...], "total": library-wide match count or None,
+    "cursor": next page or None}.
     """
     params = {k: v for k, v in {
         "query": query,
@@ -342,12 +366,20 @@ def search_ads(
         "status": status,
         # Upstream's image bucket drops carousels, so "image" fetches everything and filters below.
         "media_type": "VIDEO" if media_type == "video" else None,
-        "sort_by": sort_by,
+        # Local sorts need ads of any age: relevancy_monthly_grouped returns only last-month ads.
+        "sort_by": "total_impressions" if sort_by in LOCAL_SORTS else sort_by,
         "search_type": search_type,
         "start_date": start_date,
         "end_date": end_date,
         "trim": "true" if trim else None,
     }.items() if v}
+    now = datetime.now()
+
+    def keep(a: Dict[str, Any]) -> bool:
+        if media_type == "image" and a["media_type"] not in ("IMAGE", "DCO"):
+            return False
+        return not min_duration_days or bool(a["start_date"] and (now - datetime.fromisoformat(a["start_date"])).days >= min_duration_days)
+
     ads, total = [], None
     for page in range(5):
         try:
@@ -362,11 +394,18 @@ def search_ads(
         if total is None:
             total = data.get("searchResultsCount")
         parsed = parse_fb_ads({"results": data.get("searchResults", [])}, trim)
-        ads.extend(a for a in parsed if media_type != "image" or a["media_type"] in ("IMAGE", "DCO"))
+        ads.extend(a for a in parsed if keep(a))
         params["cursor"] = data.get("cursor")
         if not params["cursor"] or len(ads) >= limit:
             break
-    return {"ads": ads[:limit], "total": total, "cursor": params.get("cursor")}
+    if sort_by == "newest":
+        ads.sort(key=lambda a: a["start_date"] or "", reverse=True)
+    elif sort_by == "longest_running":
+        ads.sort(key=lambda a: a["start_date"] or "9")
+    # Ads cut by limit sit on pages already read: the upstream cursor resumes past them, so a cut
+    # list hands back no cursor rather than one that skips ads.
+    cursor = None if len(ads) > limit else params.get("cursor")
+    return {"ads": ads[:limit], "total": total, "cursor": cursor}
 
 
 def parse_fb_ads(resJson: Dict[str, Any], trim: bool = True) -> List[Dict[str, Any]]:

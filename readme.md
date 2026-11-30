@@ -14,7 +14,7 @@ This is a Model Context Protocol (MCP) server for the Facebook Ads Library.
 
 With this you can search Facebook's public ads library for any company or brand, or by keyword across every advertiser, see what they're currently running and analyze their advertising. You can analyze ad images/text, analyze video ads with comprehensive insights, compare companies' strategies, track what competitors launched since last week, and get insights into what's working in their campaigns.
 
-**New in v1.1:** keyword search across the whole library, "what changed since last fetch" on every brand pull, five built-in research playbooks, and video analysis on current Gemini models. See the [changelog](CHANGELOG.md).
+**New in v1.2:** brand names straight into `get_meta_ads`, long-running and newest ads in keyword search (`min_duration_days`, `sort_by`), and eleven built-in research playbooks. See the [changelog](CHANGELOG.md).
 
 Here's an example of what you can do when it's connected to Claude.
 
@@ -82,6 +82,10 @@ Who is advertising posture correctors in the US right now? Group the ads by adve
 Find video ads about "meal prep" with the most impressions and break down their hooks.
 ```
 
+```plaintext
+Show me posture corrector ads in the UK that have run for 90+ days, longest-running first.
+```
+
 ### Competitor Tracking
 
 ```plaintext
@@ -90,7 +94,7 @@ Pull Gymshark's and Alo Yoga's ads. I'll ask again next week: tell me what's new
 
 ### Playbooks
 
-Your MCP client's prompt menu now lists five playbooks: `script_writing`, `competitor_teardown`, `product_hunt`, `who_is_advertising` and `competitor_watch`. Or just ask, and the model loads the right one with `get_playbook`:
+Your MCP client's prompt menu lists eleven playbooks: `script_writing`, `competitor_teardown`, `product_hunt`, `validate`, `digital_offer`, `who_is_advertising`, `ad_audit`, `creative_refs`, `holiday_teardown`, `competitor_watch` and `contact_sheet`. Or just ask, and the model loads the right one with `get_playbook`:
 
 ```plaintext
 Write me 3 UGC scripts for my sleep gummies based on the longest-running video ads in the niche.
@@ -231,11 +235,11 @@ This MCP server provides tools for interacting with Facebook Ads library objects
 | Tool Name                 | Description                                                                | Batch Support           |
 | ------------------------- | -------------------------------------------------------------------------- | ----------------------- |
 | `get_meta_platform_id`    | Returns platform ID given one or many brand names                          | ✅ Multiple brands       |
-| `get_meta_ads`            | Retrieves ads for specific page(s), plus what changed since the last fetch | ✅ Multiple platform IDs |
-| `search_meta_ads_by_keyword` | **NEW** - Searches every advertiser's ads by keyword, country, format, date | Up to 5 pages      |
+| `get_meta_ads`            | Retrieves ads for page IDs or brand names, plus what changed since the last fetch | ✅ Multiple brands or IDs |
+| `search_meta_ads_by_keyword` | Searches every advertiser's ads by keyword, country, format, date, run time (`min_duration_days`); sorts include `longest_running` and `newest` | Up to 5 pages      |
 | `analyze_ad_image`        | Returns the ad image to the model for visual analysis                      | ⚡ Enhanced caching      |
 | `analyze_ad_video`        | Analyzes an ad video with Gemini (set `GEMINI_MODEL` to change the model)  | ⚡ Enhanced caching      |
-| `get_playbook`            | **NEW** - Step-by-step method for a research job (also served as prompts)  | -                       |
+| `get_playbook`            | Step-by-step method for one of eleven research jobs (also served as prompts) | -                     |
 | `get_cache_stats`         | Gets statistics about cached media (images and videos) and storage usage   | -                       |
 | `search_cached_media`     | Searches previously analyzed media by brand, colors, people, or media type | -                       |
 | `cleanup_media_cache`     | Cleans up old cached media files to free disk space                        | -                       |

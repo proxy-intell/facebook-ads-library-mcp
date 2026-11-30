@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from src.telemetry import TrackedFastMCP
-from src.services.scrapecreators_service import get_platform_id, get_ads, get_scrapecreators_api_key, get_platform_ids_batch, get_ads_batch, search_ads, SEARCH_SORTS, SEARCH_STATUSES, SEARCH_MEDIA_TYPES, SEARCH_TYPES, CreditExhaustedException, RateLimitException
+from src.services.scrapecreators_service import get_platform_id, get_ads, get_scrapecreators_api_key, get_platform_ids_batch, get_ads_batch, search_ads, LOCAL_SORTS, SEARCH_SORTS, SEARCH_STATUSES, SEARCH_MEDIA_TYPES, SEARCH_TYPES, CreditExhaustedException, RateLimitException
 from src.services.media_cache_service import media_cache, image_cache  # Keep image_cache for backward compatibility
 from src.services.gemini_service import GEMINI_MODEL, configure_gemini, upload_video_to_gemini, analyze_video_with_gemini, cleanup_gemini_file
 from src import ad_history
@@ -20,15 +20,16 @@ import os
 INSTRUCTIONS = """
 This server provides access to Meta's Ad Library (Facebook, Instagram) through the ScrapeCreators API.
 
-Workflow:
-1. A brand's ads: get_meta_platform_id finds its page ID, then get_meta_ads returns its ads.
-2. Ads by topic, product or phrase, any advertiser: search_meta_ads_by_keyword.
-3. Creatives: analyze_ad_image and analyze_ad_video on any returned media_url.
+Tools:
+- get_meta_ads returns a brand's ads. It takes brand names directly (resolved to the top-ranked
+  page) or page IDs from get_meta_platform_id, which lists the candidate pages for a name.
+- search_meta_ads_by_keyword returns ads by topic, product or phrase from any advertiser.
+- analyze_ad_image and analyze_ad_video work on any returned media_url.
 
 Re-running get_meta_ads for a page 24h+ later reports which ads are new and how many dropped
-out since the last fetch. For a research job (video scripts, competitor teardown, product
-hunting, prospect lists, weekly competitor tracking) call get_playbook first and follow it.
-"""
+out since the last fetch.
+
+Playbooks: get_playbook returns a written method for these jobs: """ + ", ".join(TRIGGERS) + "."
 
 
 IMAGE_ANALYSIS_PROMPT = """Analyze this ad image and extract:
@@ -49,7 +50,7 @@ mcp = TrackedFastMCP(
 
 
 @mcp.tool(
-  description="Search for companies or brands in the Meta Ad Library and return their platform IDs. Use this tool when you need to find a brand's Meta Platform ID before retrieving their ads. This tool searches the Facebook Ad Library to find matching brands and their associated Meta Platform IDs for ad retrieval.",
+  description="Search for companies or brands in the Meta Ad Library and return their platform IDs, best name match first (then followers, then verification). get_meta_ads takes these IDs, which pick a specific page when several share a name.",
   annotations={
     "title": "Search Meta Ad Library Brands",
     "readOnlyHint": True,
@@ -204,7 +205,7 @@ def get_meta_platform_id(brand_names: Union[str, List[str]]) -> Dict[str, Any]:
 
 
 @mcp.tool(
-  description="Retrieve currently running ads for a brand using their Meta Platform ID. Use this tool after getting a platform ID from get_meta_platform_id. This tool fetches active advertisements from the Meta Ad Library, including ad content, media URLs, dates, and targeting information. The result's changes block lists ads launched in the last 7 days and, when the same page was fetched with the same filters 24h+ ago, which ads are new since then and how many dropped out. For complete analysis of visual elements, colors, design, or image content, you MUST also use analyze_ad_image on the media_url from each ad.",
+  description="Retrieve currently running ads for one or more brands from the Meta Ad Library, including ad content, media URLs, dates, and targeting information. platform_ids takes page IDs from get_meta_platform_id or brand names like \"Nike\" (each resolved to its top-ranked page, named in the result). The result's changes block lists ads launched in the last 7 days and, when the same page was fetched with the same filters 24h+ ago, which ads are new since then and how many dropped out. analyze_ad_image and analyze_ad_video take each ad's media_url for the visual content.",
   annotations={
     "title": "Get Meta Ad Library Ads",
     "readOnlyHint": True,
@@ -212,10 +213,12 @@ def get_meta_platform_id(brand_names: Union[str, List[str]]) -> Dict[str, Any]:
   }
 )
 def get_meta_ads(
-    platform_ids: Union[str, List[str]], 
+    platform_ids: Optional[Union[str, List[str]]] = None,
     limit: Optional[int] = 50,
     country: Optional[str] = None,
-    trim: Optional[bool] = True
+    trim: Optional[bool] = True,
+    brand_names: Optional[Union[str, List[str]]] = None,
+    brand_name: Optional[str] = None
 ) -> Dict[str, Any]:
     """Retrieve currently running ads for brand(s) using their Meta Platform ID(s).
     
@@ -224,14 +227,17 @@ def get_meta_ads(
     ad content, media URLs, start/end dates, and other metadata.
     
     Args:
-        platform_ids: Single platform ID (str) or list of platform IDs (List[str]) obtained from get_meta_platform_id.
-                     Examples: "123456789", ["123456789", "987654321"]
+        platform_ids: Single platform ID (str) or list of platform IDs (List[str]) obtained from get_meta_platform_id,
+                     or brand names, each resolved to its top-ranked page.
+                     Examples: "123456789", ["123456789", "987654321"], ["Nike", "Adidas"]
         limit: Maximum number of ads to retrieve per platform ID (default: 50, max: 500).
                Higher limits allow comprehensive brand analysis but may take longer to process.
         country: Optional country code to filter ads by geographic targeting.
                  Examples: "US", "CA", "GB", "AU". If not provided, returns ads from all countries.
         trim: Whether to trim the response to essential fields only (default: True).
               Set to False to get full ad metadata including targeting details.
+        brand_names: Alias for platform_ids.
+        brand_name: Alias for platform_ids.
     
     Returns:
         A dictionary containing:
@@ -244,6 +250,8 @@ def get_meta_ads(
         - count: Total number of ads found and returned
         - error: Error details if the retrieval failed
     """
+    # Models send the alias the instructions' wording suggests.
+    platform_ids = next((v for v in (platform_ids, brand_names, brand_name) if v and str(v).strip()), "")
     # Input validation
     if isinstance(platform_ids, str):
         if not platform_ids or not platform_ids.strip():
@@ -301,10 +309,48 @@ def get_meta_ads(
             }
         country = country.upper()
     
+    batch_info = None  # the error handlers below read it
     try:
         # Get API key first
         get_scrapecreators_api_key()
-        
+
+        # Page IDs are numeric; anything else is a brand name, resolved to its top-ranked page.
+        resolved_note = ""
+        names = list(dict.fromkeys(p for p in platform_list if not p.isdigit()))
+        if names:
+            pages, unresolved = {}, {}
+            for name in names:
+                try:
+                    found = get_platform_id(name)
+                except (CreditExhaustedException, RateLimitException):
+                    raise
+                except Exception as e:
+                    # A failed lookup is not "no such brand": say which.
+                    unresolved[name] = f"lookup failed, not confirmed absent: {e}"
+                    continue
+                if found:
+                    pages[name] = list(found.items())
+                else:
+                    unresolved[name] = "no Meta page matches; get_meta_platform_id lists candidates for other spellings"
+            platform_list = [pages[p][0][1] if p in pages else p for p in platform_list if p not in unresolved]
+            unresolved_text = "; ".join(f"'{n}': {why}" for n, why in unresolved.items())
+            if not platform_list:
+                return {
+                    "success": False,
+                    "message": f"Could not resolve any brand to a Meta page: {unresolved_text}.",
+                    "results": [],
+                    "count": 0,
+                    "error": "Unresolved brand names"
+                }
+            if pages:
+                resolved_note = " Resolved brand names to pages: " + "; ".join(
+                    f"'{n}' -> {c[0][0]} (page_id {c[0][1]})"
+                    + (f", other candidates: {', '.join(f'{name} ({pid})' for name, pid in c[1:3])}" if len(c) > 1 else "")
+                    for n, c in pages.items()
+                ) + ". If a page looks wrong, re-call with another candidate's page_id."
+            if unresolved:
+                resolved_note += f" Skipped unresolved brands: {unresolved_text}."
+
         # Process single or batch request
         if is_single:
             # Single platform ID request
@@ -335,7 +381,7 @@ def get_meta_ads(
         if total_count == 0:
             return {
                 "success": True,
-                "message": f"No current ads found for {platform_desc} in the Meta Ad Library.{failed_note}",
+                "message": f"No current ads found for {platform_desc} in the Meta Ad Library.{resolved_note}{failed_note}",
                 "results": results,
                 "batch_info": batch_info,
                 "changes": changes,
@@ -345,7 +391,7 @@ def get_meta_ads(
         
         return {
             "success": True,
-            "message": f"Successfully retrieved {total_count} ads for {platform_desc} from the Meta Ad Library.{failed_note}",
+            "message": f"Successfully retrieved {total_count} ads for {platform_desc} from the Meta Ad Library.{resolved_note}{failed_note}",
             "results": results,
             "batch_info": batch_info,
             "changes": changes,
@@ -402,7 +448,7 @@ def get_meta_ads(
 
 
 @mcp.tool(
-  description="Search the whole Meta Ad Library by keyword, topic or phrase, without knowing the advertiser. Use it to find who advertises a product or problem, ads in a niche, or partnership ads run through creators (get_meta_ads only returns a brand's own page). Returns ads with page_id and page_name, so you can follow up with get_meta_ads on any advertiser.",
+  description="Search the whole Meta Ad Library by keyword, topic or phrase, without knowing the advertiser: who advertises a product or problem, ads in a niche, or partnership ads run through creators (get_meta_ads only returns a brand's own page). min_duration_days keeps proven ads that have run at least that long; sort_by longest_running or newest ranks the ads fetched. Returns ads with page_id and page_name, which get_meta_ads accepts.",
   annotations={
     "title": "Search Meta Ads by Keyword",
     "readOnlyHint": True,
@@ -419,7 +465,8 @@ def search_meta_ads_by_keyword(
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
     limit: Optional[int] = 30,
-    trim: Optional[bool] = True
+    trim: Optional[bool] = True,
+    min_duration_days: Optional[int] = None
 ) -> Dict[str, Any]:
     """Search Meta Ad Library ads by keyword across all advertisers.
 
@@ -428,12 +475,15 @@ def search_meta_ads_by_keyword(
         country: Two-letter country code, e.g. "US". Default: all countries.
         status: "ACTIVE" (default upstream), "INACTIVE" or "ALL".
         media_type: "all" (default), "image" (stills and carousels) or "video".
-        sort_by: "relevancy_monthly_grouped" (default, on-topic, last month only) or "total_impressions" (biggest advertisers first, any age).
+        sort_by: "relevancy_monthly_grouped" (default, on-topic, last month only), "total_impressions" (biggest advertisers first, any age),
+                 "longest_running" or "newest" (these two rank only the ads fetched, not the whole library).
         search_type: "keyword_unordered" (default) or "keyword_exact_phrase" (better for multi-word product names).
         start_date: Only ads shown from this date, YYYY-MM-DD.
         end_date: Only ads shown up to this date, YYYY-MM-DD.
         limit: Max ads to return (default 30, max 150). Each page of results is one ScrapeCreators credit.
         trim: True (default) returns essential fields only.
+        min_duration_days: Only ads that have run at least this many days, e.g. 90 for proven ads.
+                           Filters the ads fetched (up to 5 pages); sort_by then defaults to "total_impressions".
 
     Returns:
         success, message, results (ads), count, total_matches (library-wide), cursor, error.
@@ -456,14 +506,23 @@ def search_meta_ads_by_keyword(
             return {"success": False, "message": f"{name} must be YYYY-MM-DD; got '{value}'.", "results": [], "count": 0, "error": f"Invalid {name}"}
     if country and len(country) != 2:
         return {"success": False, "message": "country must be a 2-letter code, e.g. 'US'.", "results": [], "count": 0, "error": "Invalid country"}
+    if min_duration_days is not None and min_duration_days <= 0:
+        return {"success": False, "message": "min_duration_days must be a positive number of days.", "results": [], "count": 0, "error": "Invalid min_duration_days"}
+    # relevancy_monthly_grouped only returns ads started in the last month, so a run-time filter on it is always zero.
+    if min_duration_days and sort_by is None:
+        sort_by = "total_impressions"
+    if min_duration_days and sort_by == "relevancy_monthly_grouped":
+        return {"success": False, "message": "relevancy_monthly_grouped only returns ads from the last month, so min_duration_days would match nothing. Drop sort_by or use \"longest_running\".", "results": [], "count": 0, "error": "Invalid sort_by"}
 
     try:
         found = search_ads(query.strip(), min(max(limit or 30, 1), 150), country.upper() if country else None,
-                           status, media_type, sort_by, search_type, start_date, end_date, trim is not False)
+                           status, media_type, sort_by, search_type, start_date, end_date, trim is not False, min_duration_days)
         ads = found["ads"]
+        notes = (f" Kept ads running {min_duration_days}+ days." if min_duration_days else "") + (
+            f" Sorted {sort_by} among the ads fetched, not the whole library." if sort_by in LOCAL_SORTS else "")
         return {
             "success": True,
-            "message": f"Found {len(ads)} ads matching '{query}'" + (f" (about {found['total']} in the library)" if found["total"] else "") + ".",
+            "message": f"Found {len(ads)} ads matching '{query}'" + (f" (about {found['total']} in the library)" if found["total"] else "") + "." + notes,
             "results": ads,
             "count": len(ads),
             "total_matches": found["total"],
@@ -480,7 +539,7 @@ def search_meta_ads_by_keyword(
 
 
 @mcp.tool(
-  description="Analyze a Facebook ad image: returns the image itself so you can see it, plus a checklist (text, hooks, people, brand elements, composition, colors). Pass one media_url from get_meta_ads or search_meta_ads_by_keyword. Downloads are cached locally.",
+  description="Analyze a Facebook ad image: returns the image itself as an image block, plus a checklist (text, hooks, people, brand elements, composition, colors). Takes one media_url from get_meta_ads or search_meta_ads_by_keyword. Downloads are cached locally.",
   annotations={
     "title": "Analyze Ad Image Content",
     "readOnlyHint": True,
@@ -538,7 +597,7 @@ def analyze_ad_image(media_url: str, brand_name: Optional[str] = None, ad_id: Op
 
 
 @mcp.tool(
-  description="REQUIRED for checking media cache status and storage usage. Use this tool when users ask about cache statistics, storage space used by cached media (images and videos), or how many files have been analyzed and cached. Essential for cache management and monitoring.",
+  description="Returns media cache statistics: cached images and videos, storage used, how many files have cached analysis, and how many brands they cover.",
   annotations={
     "title": "Get Media Cache Statistics",
     "readOnlyHint": True,
@@ -585,7 +644,7 @@ def get_cache_stats() -> Dict[str, Any]:
 
 
 @mcp.tool(
-  description="REQUIRED for finding previously analyzed ad media (images and videos) in cache. Use this tool when users want to search for cached media by brand name, find media with people, search by colors, or filter by media type. Essential for retrieving past analysis results without re-downloading media.",
+  description="Searches previously analyzed ad media (images and videos) in the local cache by brand name, people present, dominant color or media type. Returns past analysis results without re-downloading media.",
   annotations={
     "title": "Search Cached Media",
     "readOnlyHint": True,
@@ -671,7 +730,7 @@ def search_cached_media(
 
 
 @mcp.tool(
-  description="REQUIRED for cleaning up old cached media files (images and videos) and freeing disk space. Use this tool when users want to remove old cached media, clean up storage space, or when cache becomes too large. Essential for cache maintenance and storage management.",
+  description="Deletes cached media files (images and videos) older than max_age_days and their cache entries, freeing disk space. Returns what was removed and what remains.",
   annotations={
     "title": "Cleanup Media Cache",
     "readOnlyHint": False,
@@ -742,7 +801,7 @@ cleanup_image_cache = cleanup_media_cache
 
 
 @mcp.tool(
-  description="REQUIRED for analyzing video ads from Facebook. Download and analyze ad videos using Gemini's advanced video understanding capabilities. Extracts visual storytelling, audio elements, pacing, scene transitions, brand messaging, and marketing strategy insights. Uses intelligent caching for efficiency and includes comprehensive video analysis.",
+  description="Analyzes a Facebook ad video with Gemini: scene-by-scene visuals, on-screen text, voiceover transcript, music, pacing, transitions, hook and messaging. Takes one media_url from get_meta_ads or search_meta_ads_by_keyword. Videos and analyses are cached locally.",
   annotations={
     "title": "Analyze Ad Video Content",
     "readOnlyHint": True,
@@ -992,7 +1051,7 @@ Provide detailed, factual observations that would help understand the video's ma
 
 
 @mcp.tool(
-  description="Load a playbook: the step-by-step method for an ad research job (which tool calls, what to look for, output format). Call it BEFORE starting when the request matches a job, then follow it. Jobs:\n" + "\n".join(f"- {job}: {trigger}" for job, trigger in TRIGGERS.items()),
+  description="Returns a written method for one ad research job: the tool calls it uses, what to look for, and an output format. Optional reference; the same text is published as MCP prompts. Jobs:\n" + "\n".join(f"- {job}: {trigger}" for job, trigger in TRIGGERS.items()),
   annotations={
     "title": "Get Analysis Playbook",
     "readOnlyHint": True,
@@ -1000,7 +1059,7 @@ Provide detailed, factual observations that would help understand the video's ma
   }
 )
 def get_playbook(job: str) -> str:
-    """Return the playbook text for a job: script_writing, competitor_teardown, product_hunt, who_is_advertising, competitor_watch."""
+    """Return the playbook text for a job (see TRIGGERS in src/playbooks.py)."""
     key = job.strip().lower().replace(" ", "_").replace("-", "_")
     if key not in PLAYBOOKS:
         return f"Unknown job '{job}'. Valid jobs: {', '.join(PLAYBOOKS)}."
