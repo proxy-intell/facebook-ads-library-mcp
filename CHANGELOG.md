@@ -1,5 +1,25 @@
 # Changelog
 
+v1.2.0 · Nov 30 · Facebook
+
+## Brand names in, proven ads out
+
+Three things we kept doing by hand in the hosted version are now in the self-hosted one too.
+
+### new
+- **Brand names straight into `get_meta_ads`:** pass `"Nike"` instead of a page ID and it picks the best-matching page, then tells you which one and the runners-up. IDs still work, and so do `brand_name` and `brand_names`.
+- **Proven ads in keyword search:** `min_duration_days` keeps only ads that have run that long, and `sort_by` takes `longest_running` and `newest`. Both work on the ads fetched, not the whole library, and the result says so.
+- **Six more playbooks:** `validate` (go or no-go on a product), `digital_offer` (courses and info offers), `ad_audit` (one brand against its category), `creative_refs` (swipe files), `holiday_teardown` (Black Friday and other seasons) and `contact_sheet` (a creative brief with its reference ads). Eleven in all. The first five got sharper too.
+
+### fixed
+- **Better page matches:** `get_meta_platform_id` now lists the closest name match first, then the biggest audience. Deleted pages are left out.
+- **No skipped ads on the next page:** when keyword search trims results to your `limit`, it no longer hands back a cursor that would jump past the trimmed ads.
+- **Plainer tool descriptions:** each one now says what the tool returns, instead of telling your AI what it must do.
+
+Upgrade: `git pull && ./venv/bin/pip install -r requirements.txt`, then restart your MCP client.
+
+Rather skip the keys and the server? [Proxy](https://useproxy.dev/me/selfhost-facebook?utm_source=github&utm_medium=release&utm_campaign=facebook-ads-library-mcp) is the hosted version: all four libraries in one connection, 20 free credits a day.
+
 v1.1.0 · Nov 20 · Facebook
 
 ## Keyword search, and what changed since last week

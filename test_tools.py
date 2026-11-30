@@ -3,7 +3,9 @@ import asyncio
 import base64
 import json
 import os
+import re
 import tempfile
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -42,15 +44,31 @@ class Resp:
             raise requests.HTTPError(str(self.status_code))
 
 
+def ad_started(ad_id, days_ago):
+    return {**VIDEO_AD, "ad_archive_id": ad_id, "start_date": int(time.time() - days_ago * 86400)}
+
+
+AGED = [ad_started("new", 2), ad_started("old", 400), ad_started("mid", 60)]
+PAGES = [{"name": "ClearAcme", "page_id": "222", "ig_followers": 9000, "verification": "BLUE_VERIFIED"},
+         {"name": "Acme Store", "page_id": "111", "ig_followers": 10},
+         {"name": "Acme Old", "page_id": "333", "page_is_deleted": True}]
+
 calls = []
 
 
 def fake_get(url, headers=None, params=None, timeout=None):
     calls.append((url, dict(params or {})))
     if "search/ads" in url:
+        if params["query"] == "aged":
+            later = "cursor" in params
+            return Resp(200, {"searchResultsCount": 3, "searchResults": [] if later else AGED, "cursor": None if later else "next"})
         first = sum("search/ads" in u for u, _ in calls) == 1
         return Resp(502) if first else Resp(200, {"searchResultsCount": 999, "searchResults": [VIDEO_AD], "cursor": None})
+    if "search/companies" in url:
+        return Resp(200, {"searchResults": PAGES if params["query"] == "Acme" else []})
     if "company/ads" in url:
+        if params["pageId"] == "111":
+            return Resp(200, {"results": [VIDEO_AD], "cursor": None})
         return Resp(400, {"error": "bad page id"})
     return Resp(200, content=PNG, content_type="image/png")
 
@@ -62,7 +80,19 @@ async def main():
     async with connect(mcp_server.mcp._mcp_server) as c:
         tools = {t.name for t in (await c.list_tools()).tools}
         assert {"search_meta_ads_by_keyword", "get_playbook"} <= tools and "analyze_ad_videos_batch" not in tools, tools
-        assert len((await c.list_prompts()).prompts) == 5
+        assert len((await c.list_prompts()).prompts) == len(mcp_server.PLAYBOOKS) == 11
+
+        # Every tool call a playbook writes uses that tool's real parameters.
+        schemas = {t.name: t.inputSchema["properties"] for t in (await c.list_tools()).tools}
+        for job, text in mcp_server.PLAYBOOKS.items():
+            for name, args in re.findall(r"(\w+)\(([^)]*)\)", text):
+                if name in schemas:
+                    assert set(re.findall(r"(\w+)=", args)) <= set(schemas[name]), (job, name, args)
+
+        # Descriptions and instructions say what tools return, not how the model must behave.
+        for text in [t.description for t in (await c.list_tools()).tools] + [mcp_server.INSTRUCTIONS]:
+            for pat in (r"\bMUST\b", r"\bREQUIRED\b", r"\bALWAYS\b", r"BEFORE starting", r"follow it", r"get_playbook first"):
+                assert not re.search(pat, text), (pat, text[:60])
 
         r = await c.call_tool("get_playbook", {"job": "competitor watch"})
         assert r.content[0].text.startswith("PLAYBOOK: competitor_watch")
@@ -76,9 +106,32 @@ async def main():
         r = json.loads((await c.call_tool("search_meta_ads_by_keyword", {"query": "shoes", "sort_by": "impressions"})).content[0].text)
         assert not r["success"] and "total_impressions" in r["message"]
 
+        # min_duration_days drops young ads; newest/longest_running sort the fetched ads locally (upstream gets
+        # total_impressions); a list cut by limit returns no cursor, since the upstream one would skip the cut ads.
+        search = lambda **kw: c.call_tool("search_meta_ads_by_keyword", {"query": "aged", **kw})
+        r = json.loads((await search(min_duration_days=30, sort_by="newest")).content[0].text)
+        assert [a["ad_id"] for a in r["results"]] == ["mid", "old"] and "among the ads fetched" in r["message"], r
+        assert calls[-1][1]["sort_by"] == "total_impressions"
+        r = json.loads((await search(sort_by="longest_running", limit=2)).content[0].text)
+        assert [a["ad_id"] for a in r["results"]] == ["old", "mid"] and r["cursor"] is None, r
+        assert json.loads((await search(limit=3)).content[0].text)["cursor"] == "next"
+        await search(min_duration_days=30)
+        assert calls[-1][1]["sort_by"] == "total_impressions"  # relevancy only returns last-month ads
+        for bad in ({"min_duration_days": 0}, {"min_duration_days": 30, "sort_by": "relevancy_monthly_grouped"}):
+            assert not json.loads((await search(**bad)).content[0].text)["success"], bad
+
         # A failed lookup in a batch stays visible instead of reading as "no ads".
-        r = json.loads((await c.call_tool("get_meta_ads", {"platform_ids": ["a", "b"]})).content[0].text)
-        assert r["results"]["a"] == {"error": "400"} and r["batch_info"]["failed"] == 2 and "failed" in r["message"], r
+        r = json.loads((await c.call_tool("get_meta_ads", {"platform_ids": ["1", "2"]})).content[0].text)
+        assert r["results"]["1"] == {"error": "400"} and r["batch_info"]["failed"] == 2 and "failed" in r["message"], r
+
+        # Brand names resolve to the best name match (not the verified near-miss, not a deleted page); IDs pass through.
+        r = json.loads((await c.call_tool("get_meta_ads", {"brand_name": "Acme"})).content[0].text)
+        assert r["count"] == 1 and "'Acme' -> Acme Store (page_id 111), other candidates: ClearAcme (222)" in r["message"], r
+        assert "333" not in r["message"]
+        r = json.loads((await c.call_tool("get_meta_ads", {"platform_ids": ["Acme", "Nope", "2"]})).content[0].text)
+        assert set(r["results"]) == {"111", "2"} and "'Nope': no Meta page matches" in r["message"], r
+        r = json.loads((await c.call_tool("get_meta_ads", {"brand_names": ["Nope"]})).content[0].text)
+        assert not r["success"] and "Could not resolve" in r["message"], r
 
         # The image comes back as an image block the model can see.
         r = await c.call_tool("analyze_ad_image", {"media_url": "http://img", "ad_id": "9"})
