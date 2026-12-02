@@ -3,7 +3,7 @@
 # Facebook Ads Library MCP Server
 
 > [!TIP]
-> **[Proxy](https://useproxy.dev/?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp) (useproxy.dev) is the free hosted version of this server.** One connection gives ChatGPT, Claude, Cursor and any MCP client live ads from the Meta, Google, LinkedIn and TikTok (EU) ad libraries, with no API keys and 20 free credits a day. **[Use it in 2 minutes →](https://useproxy.dev/me/selfhost-facebook?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp)**
+> **[Proxy](https://useproxy.dev/?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp) (useproxy.dev) is the free hosted version of this server.** One connection gives ChatGPT, Claude, Cursor and any MCP client live ads from the Meta, Google, LinkedIn and TikTok (EU) ad libraries plus trending organic TikTok and Instagram videos, with no API keys and 20 free credits a day. **[Use it in 2 minutes →](https://useproxy.dev/me/selfhost-facebook?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp)**
 
 > [!WARNING]
 > This repo is the open-source, self-hosted Facebook server, for personal use and tinkering. It covers one platform, you pay ScrapeCreators for every call (about $1.88 per 1,000 after 100 free credits), and it doesn't get every feature hosted Proxy has. For client work or a team, [use hosted Proxy](https://useproxy.dev/?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp).
@@ -44,9 +44,12 @@ Prefer to run it yourself? The full self-host setup is documented below.
 | API keys | None, sign in with OAuth | ScrapeCreators, plus Gemini for video |
 | Keyword search across all advertisers | ✅ | ✅ |
 | What changed since last fetch | ✅ | ✅ |
-| Research playbooks (scripts, teardowns, product hunting) | ✅ | ✅ |
+| Research playbooks (scripts, teardowns, product hunting) | ✅ 12 | ✅ 11 |
 | Competitor discovery and competitive brief | ✅ | ❌ |
 | Inline ad carousel | ✅ | ❌ |
+| Organic TikTok and Instagram video search (trends, hooks, creator baselines) | ✅ | ❌ |
+| UGC vs brand video filter in keyword search | ✅ | ❌ |
+| Creative downloads and shareable ad pages | ✅ | ❌ |
 | ChatGPT and claude.ai | ✅ (ChatGPT app and Claude connector) | ❌ (they need a public OAuth server) |
 | Claude Desktop, Claude Code, Cursor | ✅ | ✅ |
 | Setup and updates | None, managed for you | Python or Docker; `git pull` for updates |
@@ -301,6 +304,15 @@ The hosted version works with ChatGPT, Claude (desktop, web and mobile), Cursor,
 
 **Is there a free version?**
 Yes — the [hosted version from Proxy](https://useproxy.dev/?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp) offers a free tier so you can start analyzing ads without any setup.
+
+**How do I search the Facebook Ad Library by keyword with AI?**
+Use `search_meta_ads_by_keyword` with a topic, product or phrase, plus country, format and date filters. It returns ads from every advertiser, so you can find who is selling something before you know their names. [Hosted Proxy](https://useproxy.dev/?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp) adds a UGC vs brand video filter on top.
+
+**Can I see how long a Facebook ad has been running?**
+Yes. Every ad carries its start date, and `min_duration_days=90` keeps only ads that have run 90+ days, a common sign an ad is working. `sort_by=longest_running` puts them first.
+
+**Is there an official Facebook Ad Library API for commercial ads?**
+Meta's official Ad Library API returns political and issue ads, plus ads delivered in the EU. This server and [hosted Proxy](https://useproxy.dev/?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp) cover commercial ads from every advertiser, by brand or keyword.
 
 **Should I self-host or use the hosted version?**
 Use the [hosted version](https://useproxy.dev/?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp) if you just want fast, reliable access to Facebook Ads Library data with zero maintenance — this fits most users. Self-host only if you want to modify or extend the server code yourself.
