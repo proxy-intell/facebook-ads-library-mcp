@@ -336,6 +336,27 @@ Your feedback will be massively appreciated. Please [tell us](mailto:support@use
 
 ---
 
+## Agent skills
+
+The same research methods ship as agent skills (`SKILL.md`) for hosted Proxy:
+
+- [Competitor ad teardown](https://useproxy.dev/playbooks/competitor-ad-teardown?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp): angles, hooks, offers, formats and gaps
+- [Ad script writing](https://useproxy.dev/playbooks/ad-script-writing?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp): original scripts on structures that have run for months
+- [Winning product research](https://useproxy.dev/playbooks/winning-product-research?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp): products other stores are scaling with ads
+- [Product validation](https://useproxy.dev/playbooks/product-validation?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp): go or no-go on a product, niche or market
+- [Digital offer research](https://useproxy.dev/playbooks/digital-offer-research?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp): courses and info offers that keep paying for ads
+- [Who is advertising](https://useproxy.dev/playbooks/who-is-advertising?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp): which businesses on a list run ads, with an opener
+- [Brand ad audit](https://useproxy.dev/playbooks/brand-ad-audit?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp): one brand against category leaders, for a pitch
+- [Ad swipe file](https://useproxy.dev/playbooks/ad-swipe-file?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp): references grouped by visual pattern
+- [Landing page teardown](https://useproxy.dev/playbooks/landing-page-teardown?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp): the pages long-running ads send traffic to
+- [Holiday ad campaigns](https://useproxy.dev/playbooks/holiday-ad-campaigns?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp): what brands ran for a season, week by week
+- [Competitor ad watch](https://useproxy.dev/playbooks/competitor-ad-watch?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp): what competitors launched, dropped and kept
+- [Creative brief contact sheet](https://useproxy.dev/playbooks/creative-brief-contact-sheet?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp): a brief with its reference ads on one grid
+
+Install them with the [Claude plugin](https://github.com/proxy-intell/claude-plugin), the [Cursor plugin](https://github.com/proxy-intell/cursor-plugin) or the [agent plugins](https://github.com/proxy-intell/proxy-agent-plugins) (Hermes, OpenClaw), or fetch them from the [skills index](https://useproxy.dev/.well-known/agent-skills/index.json).
+
+---
+
 ## Related
 
 - [Proxy hosted MCP](https://github.com/proxy-intell/proxy-mcp): all four ad libraries in one hosted server, OAuth, no keys
