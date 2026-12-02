@@ -1,4 +1,4 @@
-[![Proxy — Facebook Ads Library Hosted MCP](assets/banner.png)](https://useproxy.dev/?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp)
+[![Proxy: Facebook Ads Library Hosted MCP](assets/banner.png)](https://useproxy.dev/?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp)
 
 # Facebook Ads Library MCP Server
 
@@ -22,6 +22,9 @@
 - **Track competitors:** fetch a brand again a day or more later and see which ads are new and how many stopped.
 - **Run a research playbook:** UGC scripts, competitor teardowns, product research, niche validation, ad audits, swipe files, holiday campaigns and creative briefs.
 
+> [!NOTE]
+> **Researching more than Facebook?** The same self-hosted setup covers the other libraries: [Google Ads Library MCP](https://github.com/proxy-intell/google-ads-library-mcp) · [LinkedIn Ads Library MCP](https://github.com/proxy-intell/linkedin-ads-library-mcp) · [TikTok Ads Library MCP](https://github.com/proxy-intell/tiktok-ads-library-mcp). Run them side by side, or get all four plus organic TikTok and Instagram video in one connection with [hosted Proxy](https://useproxy.dev/welcome?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp).
+
 **New in v1.2:** brand names straight into `get_meta_ads`, long-running and newest ads in keyword search (`min_duration_days`, `sort_by`), and eleven built-in research playbooks. See the [changelog](CHANGELOG.md).
 
 Here's an example of what you can do when it's connected to Claude.
@@ -32,12 +35,12 @@ Here's an example of what you can do when it's connected to Claude.
 
 ## Hosted Version (Recommended)
 
-**The easiest way to use the Facebook Ads Library MCP is the hosted version from [Proxy (useproxy.dev)](https://useproxy.dev/?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp).** No API keys, no Gemini key, no Python, no server to run — just connect and start querying.
+**The easiest way to use the Facebook Ads Library MCP is the hosted version from [Proxy (useproxy.dev)](https://useproxy.dev/?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp).** No API keys, no Gemini key, no Python, no server to run. Just connect and start querying.
 
-- ⚡ **Zero setup** — nothing to install, configure, or maintain
-- 🔑 **No API keys** — skip the ScrapeCreators and Gemini keys entirely
-- 🔌 **Works everywhere** — ChatGPT, Claude, Cursor, Manus, and anywhere else that supports MCP
-- 🚀 **Always up to date** — new tools and fixes ship automatically
+- ⚡ **Zero setup:** nothing to install, configure, or maintain
+- 🔑 **No API keys:** skip the ScrapeCreators and Gemini keys entirely
+- 🔌 **Works everywhere:** ChatGPT, Claude, Cursor, Manus, and anywhere else that supports MCP
+- 🚀 **Always up to date:** new tools and fixes ship automatically
 
 👉 **[Get started for free at useproxy.dev →](https://useproxy.dev/me/selfhost-facebook?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp)**
 
@@ -261,14 +264,14 @@ This MCP server provides tools for interacting with Facebook Ads library objects
 
 ### Common Issues
 
-**🆕 API Credits Exhausted:**
+**API Credits Exhausted:**
 
 - When you see an "API credits exhausted" message, you need to top up your account
 - The error message includes a direct link to your provider's dashboard
 - You can check your current credit balance and purchase more credits there
 - The server will automatically resume working once credits are available
 
-**🆕 Rate Limit Exceeded:**
+**Rate Limit Exceeded:**
 
 - If you hit rate limits, the server will tell you how long to wait
 - Batch operations help reduce the chance of hitting rate limits
@@ -302,7 +305,7 @@ For additional Claude Desktop integration troubleshooting, see the [MCP document
 ## FAQ
 
 **What is the easiest way to use the Facebook Ads Library MCP?**
-The easiest way is the hosted version from [Proxy (useproxy.dev)](https://useproxy.dev/?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp). It requires no API keys, no installation, and no server — you connect it to ChatGPT, Claude, Cursor, or any MCP client and start querying immediately. You can [start for free](https://useproxy.dev/?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp).
+The easiest way is the hosted version from [Proxy (useproxy.dev)](https://useproxy.dev/?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp). It requires no API keys, no installation, and no server: you connect it to ChatGPT, Claude, Cursor, or any MCP client and start querying immediately. You can [start for free](https://useproxy.dev/?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp).
 
 **Do I need an API key to use this MCP?**
 Only if you self-host. The [hosted version at useproxy.dev](https://useproxy.dev/?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp) handles all data access for you, so no ScrapeCreators or Gemini keys are needed. Self-hosting requires a `SCRAPECREATORS_API_KEY` (and a Gemini key for video analysis).
@@ -311,7 +314,7 @@ Only if you self-host. The [hosted version at useproxy.dev](https://useproxy.dev
 The hosted version works with ChatGPT, Claude (desktop, web and mobile), Cursor, Manus and any other MCP client. The self-hosted version works with local MCP clients such as Claude Desktop, Claude Code and Cursor, or as a remote server with a bearer token (see [Deploy to the cloud](#deploy-to-the-cloud)).
 
 **Is there a free version?**
-Yes — the [hosted version from Proxy](https://useproxy.dev/?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp) offers a free tier so you can start analyzing ads without any setup.
+Yes. The [hosted version from Proxy](https://useproxy.dev/?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp) offers a free tier so you can start analyzing ads without any setup.
 
 **How do I search the Facebook Ad Library by keyword with AI?**
 Use `search_meta_ads_by_keyword` with a topic, product or phrase, plus country, format and date filters. It returns ads from every advertiser, so you can find who is selling something before you know their names. [Hosted Proxy](https://useproxy.dev/?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp) adds a UGC vs brand video filter on top.
@@ -326,7 +329,7 @@ Meta's official Ad Library API returns political and issue ads, plus ads deliver
 Every active ad on Facebook, Instagram, Messenger and Audience Network: copy, images, videos, start date, platforms and the page running it. Ads delivered in the EU also show reach and targeting. Spend is only published for political and issue ads.
 
 **Should I self-host or use the hosted version?**
-Use the [hosted version](https://useproxy.dev/?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp) if you just want fast, reliable access to Facebook Ads Library data with zero maintenance — this fits most users. Self-host only if you want to modify or extend the server code yourself.
+Use the [hosted version](https://useproxy.dev/?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp) if you just want fast, reliable access to Facebook Ads Library data with zero maintenance, which fits most users. Self-host only if you want to modify or extend the server code yourself.
 
 ---
 
