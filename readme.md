@@ -22,8 +22,6 @@ One command, then sign in on the first call. Covers Meta, Google, LinkedIn and T
 > [!WARNING]
 > This repo is the open-source, self-hosted Facebook server, for personal use and tinkering. It covers one platform, you pay ScrapeCreators for every call (about $1.88 per 1,000 after 100 free credits), and it doesn't get every feature hosted Proxy has. For client work or a team, [use hosted Proxy](https://useproxy.dev/?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp).
 
-[![smithery badge](https://smithery.ai/badge/useproxy/proxy)](https://smithery.ai/servers/useproxy/proxy)
-
 **Facebook Ads Library MCP** is an open-source [Model Context Protocol](https://modelcontextprotocol.io) server that connects Claude, Cursor and other AI assistants to the **Meta Ad Library**: every ad running on Facebook, Instagram, Messenger and Audience Network. Look up any brand's live ads, search all advertisers by keyword, and have your AI analyze the images, video hooks, copy and offers. A self-hosted alternative to paid ad spy tools, built for competitor ad research inside your AI chat.
 
 ### What you can do
