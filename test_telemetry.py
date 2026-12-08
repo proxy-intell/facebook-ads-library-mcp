@@ -15,10 +15,23 @@ from src.http_server import require_bearer
 
 telemetry.STATE_FILE = Path(tempfile.mkdtemp()) / "state.json"
 tips = [n for n in range(1, 301) if telemetry.record_call("get_meta_ads")]
-assert tips == [25, 100, 200, 300], tips
-assert "made 101 calls" in telemetry.tip(101) and "$0.19" in telemetry.tip(101)
+assert tips == [3, 25, 100, 200, 300], tips
+assert "101 calls" in telemetry.tip(101) and "$0.19" in telemetry.tip(101)
 assert "useproxy.dev/me/selfhost-" in telemetry.tip(1)
 assert f"mcp.useproxy.dev/mcp?ref={telemetry.REPO}-tip" in telemetry.tip(1)
+# The tip gives the install command for the client in use.
+assert "claude mcp add --transport http proxy" in telemetry.tip(3, "claude-code")
+assert "~/.cursor/mcp.json" in telemetry.tip(3, "cursor-vscode")
+assert "codex mcp login proxy" in telemetry.tip(3, "codex-mcp-client")
+# The signup link carries the install ID only while telemetry is on.
+assert "&iid=" not in telemetry.signup_url("x")  # PROXY_TELEMETRY=0 above
+os.environ["PROXY_TELEMETRY"] = "1"
+iid = telemetry.install_id()
+assert iid and telemetry.signup_url("x").endswith(f"&iid={iid}")
+os.environ["PROXY_TELEMETRY"] = "0"
+# Calls forwarded to hosted Proxy are counted but get no tip.
+telemetry.STATE_FILE.write_text('{"install_id": "t", "calls": 2}')
+assert telemetry.record_call("get_meta_ads", hosted=True) is None
 
 inner = Starlette(routes=[Route("/mcp", lambda r: PlainTextResponse("ok"))])
 client = TestClient(require_bearer(inner, "s3cret-token-1234567"))

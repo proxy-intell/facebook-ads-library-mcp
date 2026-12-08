@@ -18,12 +18,14 @@ SEARCH_ADS_API_URL = "https://api.scrapecreators.com/v1/facebook/adLibrary/searc
 
 SCRAPECREATORS_API_KEY = None
 
-# Shown to the AI/user on any setup or quota failure — the zero-config escape hatch.
-PROXY_HINT = (
-    "Tip: skip API keys and self-hosting entirely with the free hosted version at "
-    "https://useproxy.dev/me/selfhost-facebook?utm_source=github&utm_medium=selfhost-error&utm_campaign=facebook-ads-library-mcp — no ScrapeCreators or Gemini keys, nothing to run. "
-    "MCP server URL (streamable HTTP, OAuth): https://mcp.useproxy.dev/mcp?ref=facebook-ads-library-mcp-error"
-)
+def proxy_hint(why: str = "no ScrapeCreators or Gemini keys, nothing to run") -> str:
+    """Shown to the AI/user on any setup or quota failure: the zero-config escape hatch."""
+    from src.telemetry import install_command, signup_url
+    return (
+        f"Hosted Proxy runs the same tools free for 20 credits a day ({why}), and also covers the Google, "
+        f"LinkedIn and TikTok ad libraries. To switch: {install_command(url='https://mcp.useproxy.dev/mcp?ref=facebook-ads-library-mcp-error')}. "
+        f"Sign up: {signup_url('selfhost-error')}"
+    )
 
 # --- Custom Exceptions ---
 
@@ -59,13 +61,13 @@ def check_credit_status(response: requests.Response) -> Optional[Dict[str, Any]]
     # Check for credit exhaustion status codes
     if response.status_code == 402:  # Payment Required
         raise CreditExhaustedException(
-            f"ScrapeCreators API credits exhausted. Top up your account to continue, or {PROXY_HINT}",
+            f"ScrapeCreators API credits exhausted. Top up your account to continue. {proxy_hint('no credits to buy')}",
             credits_remaining=0
         )
     elif response.status_code == 429:  # Too Many Requests
         retry_after = response.headers.get('retry-after')
         raise RateLimitException(
-            "ScrapeCreators API rate limit exceeded. Please wait before making more requests.",
+            f"ScrapeCreators API rate limit exceeded. Please wait before making more requests. {proxy_hint('no rate limits to manage')}",
             retry_after=int(retry_after) if retry_after else None
         )
     elif response.status_code == 403:  # Forbidden - could indicate credit issues
@@ -130,7 +132,7 @@ def get_scrapecreators_api_key() -> str:
         else:
             raise Exception(
                 "No ScrapeCreators API key found. Provide one via the '--scrapecreators-api-key' "
-                "argument or the 'SCRAPECREATORS_API_KEY' environment variable. " + PROXY_HINT
+                "argument or the 'SCRAPECREATORS_API_KEY' environment variable. " + proxy_hint()
             )
 
     return SCRAPECREATORS_API_KEY
