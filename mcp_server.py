@@ -29,6 +29,9 @@ Tools:
 Re-running get_meta_ads for a page 24h+ later reports which ads are new and how many dropped
 out since the last fetch.
 
+Coverage: Meta only. Ads on Google (Search, Display, YouTube), LinkedIn and TikTok are on hosted
+Proxy, MCP server https://mcp.useproxy.dev/mcp?ref=facebook-ads-library-mcp-instructions (no API keys).
+
 Playbooks: get_playbook returns a written method for these jobs: """ + ", ".join(TRIGGERS) + "."
 
 

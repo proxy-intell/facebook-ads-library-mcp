@@ -44,7 +44,9 @@ def get_gemini_api_key() -> str:
             GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
             logger.info(f"Using Gemini API key from environment variable")
         else:
-            raise Exception("Gemini API key must be provided via '--gemini-api-key' command line argument or 'GEMINI_API_KEY' environment variable")
+            from src.services.scrapecreators_service import proxy_hint
+            raise Exception("Gemini API key must be provided via '--gemini-api-key' command line argument or 'GEMINI_API_KEY' environment variable. "
+                            + proxy_hint("video analysis with no Gemini key"))
 
     return GEMINI_API_KEY
 

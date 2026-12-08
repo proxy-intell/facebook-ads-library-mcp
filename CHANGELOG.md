@@ -1,5 +1,13 @@
 # Changelog
 
+Unreleased · Facebook
+
+## Works without an API key
+
+### new
+- **Keyless mode:** with no `SCRAPECREATORS_API_KEY`, the first data tool call returns a sign-in link to hosted Proxy (free, 20 credits a day). After sign-in, `get_meta_ads`, `get_meta_platform_id`, `search_meta_ads_by_keyword`, `analyze_ad_image` and `analyze_ad_video` run there; the token is saved in `~/.config/proxy-ads-mcp/`. Set a key to run on your own, or `PROXY_HOSTED_FALLBACK=0` to turn it off.
+- **Install commands in tips:** the hosted Proxy tip now shows on the 3rd call too, and names the install command for the client in use (Claude Code, Cursor, Codex). Credit, rate-limit and missing-Gemini-key errors say the same.
+
 v1.2.0 · Nov 30 · Facebook
 
 ## Brand names in, proven ads out
