@@ -1,14 +1,13 @@
 {
   "name": "@proxy-intell/facebook-ads-library-mcp",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "The most visual MCP server for the Facebook Ad Library. Search any advertiser and your AI surfaces real creatives in-context.",
   "main": "index.js",
   "bin": {
     "facebook-ads-library-mcp": "./index.js"
   },
   "scripts": {
-    "start": "node index.js",
-    "postinstall": "node install-deps.js"
+    "start": "node index.js"
   },
   "keywords": [
     "mcp",
@@ -35,7 +34,6 @@
   },
   "files": [
     "index.js",
-    "install-deps.js",
     "mcp_server.py",
     "requirements.txt",
     "src/",

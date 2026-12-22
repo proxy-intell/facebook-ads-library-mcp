@@ -1,0 +1,42 @@
+name: Release
+
+# Pushing a v* tag publishes to npm, then to the MCP Registry.
+# npm auth is trusted publishing (OIDC): no token secret to rotate.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Check the tag matches package.json and server.json
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          test "$v" = "$(jq -r .version package.json)"
+          test "$v" = "$(jq -r .version server.json)"
+          test "$v" = "$(jq -r '.packages[0].version' server.json)"
+      - name: Publish to npm
+        run: |
+          name="$(jq -r .name package.json)"
+          if npm view "$name@${GITHUB_REF_NAME#v}" version 2>/dev/null | grep -q .; then
+            echo "Already on npm, skipping"
+          else
+            npm publish --access public
+          fi
+      - name: Publish to the MCP Registry
+        run: |
+          curl -fsSL https://github.com/modelcontextprotocol/registry/releases/download/v1.8.41/mcp-publisher_linux_amd64.tar.gz | tar xz mcp-publisher
+          ./mcp-publisher login github-oidc
+          # npm can take a moment to serve a new version
+          for i in 1 2 3 4 5; do ./mcp-publisher publish && exit 0; sleep 15; done
+          exit 1
