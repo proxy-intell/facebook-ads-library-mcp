@@ -2,6 +2,8 @@
 
 # Facebook Ads Library MCP Server
 
+[![proxy-intell/facebook-ads-library-mcp MCP server](https://glama.ai/mcp/servers/proxy-intell/facebook-ads-library-mcp/badges/score.svg)](https://glama.ai/mcp/servers/proxy-intell/facebook-ads-library-mcp)
+
 > [!TIP]
 > **[Proxy](https://useproxy.dev/?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp) (useproxy.dev) is the free hosted version of this server.** One connection gives ChatGPT, Claude, Cursor and any MCP client live ads from the Meta, Google, LinkedIn and TikTok (EU) ad libraries plus trending organic TikTok and Instagram videos, with no API keys and 20 free credits a day. **[Use it in 2 minutes →](https://useproxy.dev/me/selfhost-facebook?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp)**
 
