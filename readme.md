@@ -392,3 +392,5 @@ This project is licensed under the MIT License.
 
 Made with ❤️ by the team at [Proxy](https://useproxy.dev/?utm_source=github&utm_medium=readme&utm_campaign=facebook-ads-library-mcp).
 [![MseeP.ai Security Assessment Badge](https://mseep.net/pr/proxy-intell-facebook-ads-library-mcp-badge.png)](https://mseep.ai/app/proxy-intell-facebook-ads-library-mcp)
+
+[![Facebook Ads Library MCP on mcprush](https://mcprush.com/badge/facebook-ads-library-mcp/score.svg?theme=light)](https://mcprush.com/to/facebook-ads-library-mcp?ref=badge)
